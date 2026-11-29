@@ -8,6 +8,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use App\Models\AgentProfile;
 
 class VerificationController extends Controller
 {
@@ -37,7 +38,7 @@ class VerificationController extends Controller
         ]);
         $properties = Property::where('ownership_deed_url', 'like', 'verifications/%')
             ->matchingSearch($filters['q'] ?? '')->latest()->orderByDesc('id')->get()
-            ->filter(fn (Property $property) => Storage::disk('local')->exists($property->ownership_deed_url));
+            ->filter(fn(Property $property) => Storage::disk('local')->exists($property->ownership_deed_url));
 
         $selectedProperty = $properties->find($request->integer('property'));
         $activeStatus = $filters['status'] ?? $selectedProperty?->verification_status ?? 'pending';
@@ -83,13 +84,42 @@ class VerificationController extends Controller
         abort_unless($request->user()?->role === 'admin', 403);
 
         $property = Property::findOrFail($verification);
+
+        $type = $request->query('type', 'ownership');
+
+        abort_unless(
+            in_array($type, ['ownership', 'identity'], true),
+            404
+        );
+
+        if ($type === 'identity') {
+            $path = $property->agent?->agentProfile?->id_document_url;
+
+            abort_unless(
+                $path
+                    && str_starts_with($path, 'verifications/identity/')
+                    && Storage::disk('local')->exists($path),
+                404
+            );
+
+            return response()->file(
+                Storage::disk('local')->path($path),
+                [
+                    'Cache-Control' => 'private, no-store',
+                    'X-Content-Type-Options' => 'nosniff',
+                ]
+            );
+        }
+
         $path = $property->ownership_deed_url;
 
-        abort_unless($path && Storage::disk('local')->exists($path), 404);
+        abort_unless(
+            $path && Storage::disk('local')->exists($path),
+            404
+        );
 
         return response()->file(Storage::disk('local')->path($path));
     }
-
     public function update(Request $request, $verification)
     {
         abort_unless($request->user()?->role === 'admin', 403);
@@ -111,14 +141,37 @@ class VerificationController extends Controller
             );
 
             $approved = $data['decision'] === 'approve';
+            $profile = AgentProfile::where('user_id', $property->agent_id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($approved) {
+                $idDocument = $profile?->id_document_url;
+
+                if (
+                    ! $idDocument
+                    || ! str_starts_with($idDocument, 'verifications/identity/')
+                    || ! Storage::disk('local')->exists($idDocument)
+                ) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'identity' => __('The owner must provide a national ID photo before approval.'),
+                    ]);
+                }
+            }
             $property->approved_commission_rate = $approved
-                ? ($data['commission_rate'] ?? config('commissions.category_rates.'.$property->category))
+                ? ($data['commission_rate'] ?? config('commissions.category_rates.' . $property->category))
                 : null;
             $property->verification_status = $approved ? 'verified' : 'rejected';
             $property->verified_at = $approved ? now() : null;
             $property->reviewed_by = $request->user()->id;
             $property->admin_notes = $data['note'] ?? null;
             $property->save();
+            if ($profile && $profile->verification_status !== 'verified') {
+                $profile->forceFill([
+                    'verification_status' => $approved ? 'verified' : 'rejected',
+                    'admin_notes' => $data['note'] ?? null,
+                ])->save();
+            }
         });
 
         return redirect()->route('admin.verifications')

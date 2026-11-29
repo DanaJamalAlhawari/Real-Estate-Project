@@ -744,5 +744,13 @@
     "Property address updated. Please verify the details.": "تم تحديث عنوان العقار. يرجى التحقق من التفاصيل.",
     "Could not find the complete address. Please enter the missing details manually.": "تعذر العثور على العنوان الكامل. يرجى إدخال التفاصيل الناقصة يدوياً.",
     "3. Location": "٣. الموقع",
-    "4. Photos": "٤. الصور"
+    "4. Photos": "٤. الصور",
+    "National ID photo": "صورة الهوية الوطنية",
+    "National ID": "الهوية الوطنية",
+    "Upload a clear photo of your national ID (JPG or PNG, up to 5 MB).": "ارفع صورة واضحة لهويتك الوطنية بصيغة JPG أو PNG وبحجم لا يتجاوز 5 ميجابايت.",
+    "Could not store the national ID photo.": "تعذر حفظ صورة الهوية الوطنية.",
+    "The owner must provide a national ID photo before approval.": "يجب على المالك تقديم صورة الهوية الوطنية قبل الموافقة.",
+    "Uploaded documents": "الوثائق المرفوعة",
+    "Not uploaded": "لم يتم الرفع",
+    "Approve identity and ownership": "الموافقة على الهوية وسند الملكية"
 }
