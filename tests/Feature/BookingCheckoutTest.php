@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\Property;
 use App\Models\RealEstateUser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -28,6 +29,9 @@ class BookingCheckoutTest extends TestCase
         Event::fake([BookingActivity::class]);
         Storage::fake('local')->put('verifications/deed.pdf', 'Test deed');
         $agent = $this->account('agent');
+        Storage::disk('local')->put('verifications/identity/test.jpg', 'test');
+        $agent->agentProfile()->create(['first_name' => 'Test', 'last_name' => 'Agent', 'phone' => '+962700000002', 'id_document_url' => 'verifications/identity/test.jpg']);
+        $agent->agentProfile()->first()->forceFill(['verification_status' => 'verified'])->save();
         $tenant = $this->account('tenant');
         $otherTenant = $this->account('tenant');
         $property = $this->listing($agent, [
@@ -43,10 +47,9 @@ class BookingCheckoutTest extends TestCase
         $approval = route('admin.verifications.update', $property);
         $this->actingAs($tenant)->patch($approval, ['decision' => 'approve'])->assertForbidden();
         $this->actingAs($this->account('admin'))->get($review)->assertOk()
-            ->assertSee('Commission rate (%)')->assertSee('value="3"', false);
-        $this->from($review)->patch($approval, ['decision' => 'approve', 'commission_rate' => '101'])
-            ->assertSessionHasErrors('commission_rate');
-        $this->patch($approval, ['decision' => 'approve', 'commission_rate' => '6.50'])
+            ->assertDontSee('Commission rate (%)');
+        $this->put(route('admin.commissions.properties.update', $property), ['percentage' => '6.50'])->assertRedirect();
+        $this->patch($approval, ['decision' => 'approve'])
             ->assertRedirect(route('admin.verifications'));
         $this->assertEquals(6.5, $property->fresh()->approved_commission_rate);
 
@@ -67,7 +70,7 @@ class BookingCheckoutTest extends TestCase
         $this->assertEquals(6.5, $booking->fresh()->approved_commission_rate);
         Event::assertDispatched(
             BookingActivity::class,
-            fn($event) => $event->broadcastOn()->name === 'private-inbox.' . $tenant->id
+            fn ($event) => $event->broadcastOn()->name === 'private-inbox.'.$tenant->id
                 && str_contains($event->broadcastWith()['preview'], 'You can now pay.')
                 && $event->broadcastWith()['url'] === route('payments.mock.show', $booking, false)
         );
@@ -135,7 +138,23 @@ class BookingCheckoutTest extends TestCase
         $this->actingAs($agent)->get(route('owner.earnings'))->assertOk()->assertSee('289.85');
         $this->actingAs(RealEstateUser::where('role', 'admin')->firstOrFail())
             ->get(route('admin.dashboard'))->assertOk()
-            ->assertViewHas('monthlyCommissionRevenue', fn(array $months) => (float) $months[5]['amount'] === 20.15);
+            ->assertViewHas('monthlyCommissionRevenue', fn (array $months) => (float) $months[5]['amount'] === 20.15);
+    }
+
+    public function test_booking_requires_property_rate_and_retains_the_accepted_rate(): void
+    {
+        $agent = $this->account('agent');
+        $tenant = $this->account('tenant');
+        $admin = $this->account('admin');
+        $property = $this->listing($agent, ['approved_commission_rate' => null]);
+        $this->actingAs($tenant)->post(route('seeker.bookings.store', $property), ['moveIn' => '2027-02-01', 'moveOut' => '2027-03-01'])->assertRedirect();
+        $booking = $tenant->bookings()->firstOrFail();
+        $this->actingAs($agent)->patch(route('owner.requests.accept', $booking))->assertSessionHas('error');
+        $this->assertSame('pending', $booking->fresh()->status);
+        $this->actingAs($admin)->put(route('admin.commissions.properties.update', $property), ['percentage' => 6])->assertRedirect();
+        $this->actingAs($agent)->patch(route('owner.requests.accept', $booking))->assertSessionHas('success');
+        $this->actingAs($admin)->put(route('admin.commissions.properties.update', $property), ['percentage' => 12])->assertRedirect();
+        $this->assertEquals(6, $booking->fresh()->approved_commission_rate);
     }
 
     public function test_reserved_periods_block_overlapping_requests_and_acceptance_but_allow_checkout_day(): void
@@ -175,6 +194,7 @@ class BookingCheckoutTest extends TestCase
 
     public function test_registration_saves_role_specific_fields_and_ignores_removed_fields(): void
     {
+        Storage::fake('local');
         $register = route('auth.register.store');
         $this->get(route('auth.register'))->assertOk()->assertSee('id="roleOwner"', false)
             ->assertSee('name="agency_name"', false)->assertDontSee('name="license_number"', false)
@@ -209,6 +229,7 @@ class BookingCheckoutTest extends TestCase
             'owner_type' => 'agency',
             'email' => 'agent@example.test',
             'phone' => '+962722222222',
+            'id_document' => UploadedFile::fake()->createWithContent('identity.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aAAAAABJRU5ErkJggg==')),
         ])->assertRedirect(route('owner.dashboard'));
         $this->assertDatabaseHas('agent_profiles', [
             'phone' => '+962722222222',
@@ -242,7 +263,7 @@ class BookingCheckoutTest extends TestCase
             ->assertOk()->assertSee('Visible studio');
         $this->get(route('seeker.search', ['city' => 'Other city']))->assertOk()->assertSee('0 homes');
 
-        $url = rtrim(config('services.ollama.url'), '/') . '/api/chat';
+        $url = rtrim(config('services.ollama.url'), '/').'/api/chat';
         Http::preventStrayRequests();
         Http::fake([$url => Http::sequence()
             ->push(['message' => ['content' => '{"intent":"bookings","reply":"Untrusted model text"}']])
@@ -255,7 +276,7 @@ class BookingCheckoutTest extends TestCase
             ->assertOk()->assertSee('Visible studio')->assertDontSee('Private booking title');
         $this->postJson(route('assistant.chat'), ['message' => 'Find listings in Irbid'])
             ->assertServiceUnavailable()
-            ->assertJsonFragment(['message' => 'Ollama could not find ' . config('services.ollama.model') . '. Install it with ollama pull ' . config('services.ollama.model') . ' and check OLLAMA_MODEL.']);
+            ->assertJsonFragment(['message' => 'Ollama could not find '.config('services.ollama.model').'. Install it with ollama pull '.config('services.ollama.model').' and check OLLAMA_MODEL.']);
         Http::assertSent(function ($request) use ($url) {
             return $request->url() === $url && $request['model'] === config('services.ollama.model')
                 && $request['format'] === 'json'
@@ -282,7 +303,7 @@ class BookingCheckoutTest extends TestCase
             'status' => 'successful',
         ]);
 
-        $cancel = fn(Booking $booking) => route('seeker.bookings.cancel', $booking);
+        $cancel = fn (Booking $booking) => route('seeker.bookings.cancel', $booking);
         $this->actingAs($otherTenant)->patch($cancel($pending))->assertNotFound();
         $this->actingAs($tenant)->get(route('seeker.bookings'))->assertOk()->assertSee($cancel($pending))
             ->assertSee($cancel($unpaid))->assertDontSee($cancel($paid));
@@ -396,6 +417,7 @@ class BookingCheckoutTest extends TestCase
             'address' => 'Test address',
             'status' => 'available',
             'verification_status' => 'verified',
+            'approved_commission_rate' => 10,
             'ownership_deed_url' => 'verifications/deed.pdf',
         ]);
     }

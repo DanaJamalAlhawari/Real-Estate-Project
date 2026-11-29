@@ -9,7 +9,7 @@
 @include('partials.admin-sidebar')
 <main class="app-main">
     <h1>{{ __('Commission management') }}</h1>
-    <p class="text-muted">{{ __('Review commissions from successful payments. Mock checkout uses the rate approved for the property.') }}</p>
+    <p class="text-muted">{{ __('Review commissions from successful payments.') }}</p>
 
     @if (session('success'))
         <div class="alert alert-success">{{ __(session('success')) }}</div>
@@ -23,71 +23,101 @@
         </div>
     @endif
 
-    <section class="card mb-4">
-        <div class="card-body">
-            <h2 class="h4">{{ __('Add a rate') }}</h2>
-            <form method="POST" action="{{ route('admin.commissions.rates.store') }}" class="row g-2">
-                @csrf
-                <div class="col-auto">
-                    <label for="new-agent" class="form-label">{{ __('Agent') }}</label>
-                    <select id="new-agent" name="agent_id" required class="form-select">
-                        <option value="">{{ __('Choose an agent') }}</option>
-                        @foreach ($agents as $agent)
-                            <option value="{{ $agent->id }}">
-                                {{ $agent->agentProfile?->first_name }} {{ $agent->agentProfile?->last_name }} ({{ $agent->email }})
-                            </option>
-                        @endforeach
-                    </select>
+    <div class="commission-layout">
+        <section class="commission-panel commission-owners" aria-labelledby="owners-heading">
+            <div class="commission-panel-heading">
+                <div>
+                    <span class="commission-eyebrow">{{ __('Step 1') }}</span>
+                    <h2 id="owners-heading">{{ __('Find an owner') }}</h2>
+                    <p>{{ __('Search by name, agency, or email.') }}</p>
                 </div>
-                <div class="col-auto">
-                    <label for="new-percentage" class="form-label">{{ __('Percentage') }}</label>
-                    <input id="new-percentage" name="percentage" type="number" min="0" max="100" step="0.01" required class="form-control">
-                </div>
-                <div class="col-auto align-self-end">
-                    <label class="form-check mb-2">
-                        <input class="form-check-input" name="active" type="checkbox" value="1">
-                        <span class="form-check-label">{{ __('Make active') }}</span>
-                    </label>
-                    <button class="btn btn-primary" type="submit">{{ __('Add rate') }}</button>
-                </div>
-            </form>
-        </div>
-    </section>
-
-    <h2 class="h4">{{ __('Commission rates') }}</h2>
-    @forelse ($rates as $rate)
-        <form method="POST" action="{{ route('admin.commissions.rates.update', $rate->id) }}" class="card card-body mb-2">
-            @csrf
-            @method('PUT')
-            <div class="row g-2 align-items-end">
-                <div class="col-auto">
-                    <span class="form-label d-block">{{ __('Agent') }}</span>
-                    <span>{{ $rate->agent?->agentProfile?->first_name }} {{ $rate->agent?->agentProfile?->last_name }} ({{ $rate->agent?->email }})</span>
-                </div>
-                <div class="col-auto">
-                    <label class="form-label">{{ __('Percentage') }}</label>
-                    <input name="percentage" type="number" min="0" max="100" step="0.01" value="{{ $rate->percentage }}" required class="form-control">
-                </div>
-                <div class="col-auto">
-                    <label class="form-check mb-2">
-                        <input class="form-check-input" name="active" type="checkbox" value="1" @checked($rate->active)>
-                        <span class="form-check-label">{{ __('Active') }}</span>
-                    </label>
-                </div>
-                <div class="col-auto"><button class="btn btn-outline-primary">{{ __('Save') }}</button></div>
-                <div class="col-auto">
-                    <button class="btn btn-outline-danger" type="submit" form="delete-rate-{{ $rate->id }}">{{ __('Delete') }}</button>
-                </div>
+                <span class="commission-count">{{ $owners->total() }}</span>
             </div>
-        </form>
-        <form id="delete-rate-{{ $rate->id }}" method="POST" action="{{ route('admin.commissions.rates.destroy', $rate->id) }}" class="d-none">
-            @csrf
-            @method('DELETE')
-        </form>
-    @empty
-        <p class="alert alert-info">{{ __('No per-agent rates have been set.') }}</p>
-    @endforelse
-        <x-pagination :items="$rates" />
+            <form method="get" action="{{ route('admin.commissions') }}" class="commission-search" role="search">
+                <label class="visually-hidden" for="owner-search">{{ __('Search owners') }}</label>
+                <div class="commission-search-field">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input id="owner-search" name="q" type="search" value="{{ $search }}" placeholder="{{ __('Search owners') }}" maxlength="255">
+                </div>
+                <button class="btn btn-primary" type="submit">{{ __('Search') }}</button>
+            </form>
+            @if ($search !== '')
+                <a class="commission-clear" href="{{ route('admin.commissions') }}">{{ __('Clear search') }}</a>
+            @endif
+            <div class="commission-owner-list">
+                @forelse ($owners as $owner)
+                    <a class="commission-owner {{ $selectedOwner?->id === $owner->id ? 'is-selected' : '' }}"
+                       href="{{ route('admin.commissions', ['owner' => $owner->id] + request()->only(['q', 'owners_page', 'commissions_page'])) }}#owner-properties"
+                       @if ($selectedOwner?->id === $owner->id) aria-current="true" @endif>
+                        <span class="commission-owner-avatar">{{ $owner->display_initial }}</span>
+                        <span class="commission-owner-meta">
+                            <strong>{{ $owner->display_name }}</strong>
+                            <small>{{ $owner->email }}</small>
+                            <span>{{ trans_choice(':count property|:count properties', $owner->properties_count, ['count' => $owner->properties_count]) }}</span>
+                        </span>
+                        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                    </a>
+                @empty
+                    <p class="commission-empty">{{ __('No owners match your search.') }}</p>
+                @endforelse
+            </div>
+            <x-pagination :items="$owners" />
+        </section>
+
+        <section class="commission-panel commission-properties" id="owner-properties" aria-labelledby="properties-heading">
+            <div class="commission-panel-heading">
+                <div>
+                    <span class="commission-eyebrow">{{ __('Step 2') }}</span>
+                    <h2 id="properties-heading">{{ __('Property commissions') }}</h2>
+                    @if ($selectedOwner)
+                        <p>{{ __('Properties owned by :owner', ['owner' => $selectedOwner->display_name]) }}</p>
+                        <small class="text-muted">{{ $selectedOwner->email }}</small>
+                    @else
+                        <p>{{ __('Choose an owner to view and edit their property rates.') }}</p>
+                    @endif
+                </div>
+                @if ($selectedOwner)
+                    <span class="commission-count">{{ $properties->total() }}</span>
+                @endif
+            </div>
+            @if ($selectedOwner)
+                <p class="commission-note"><i class="bi bi-info-circle" aria-hidden="true"></i> {{ __('Changes apply to future bookings; existing booking rates stay unchanged.') }}</p>
+                <div class="commission-property-list">
+                    @forelse ($properties as $property)
+                        <form method="post" action="{{ route('admin.commissions.properties.update', $property) }}" class="commission-property">
+                            @csrf @method('PUT')
+                            <div class="commission-property-info">
+                                <span class="commission-property-icon"><i class="bi bi-house-door" aria-hidden="true"></i></span>
+                                <div>
+                                    <strong>{{ $property->localized('title') }}</strong>
+                                    <small>{{ __(\Illuminate\Support\Str::headline($property->category)) }} · {{ $property->localized('city') }}</small>
+                                </div>
+                            </div>
+                            <div class="commission-rate">
+                                <label for="rate-{{ $property->id }}">{{ __('Commission rate (%)') }}</label>
+                                <div class="commission-rate-controls">
+                                    <input class="form-control" id="rate-{{ $property->id }}" name="percentage" type="number" min="0" max="100" step="0.01" value="{{ $property->approved_commission_rate ?? $categoryRates->get($property->category) ?? config('commissions.category_rates.'.$property->category) }}" placeholder="{{ __('Set a rate') }}" required>
+                                    <button class="btn btn-primary" type="submit">{{ __('Save') }}</button>
+                                </div>
+                                @if ($property->approved_commission_rate === null)
+                                    <small class="text-muted">{{ __('Suggested rate based on property type. Save to apply it.') }}</small>
+                                @endif
+                            </div>
+                        </form>
+                    @empty
+                        <p class="commission-empty">{{ __('This owner has no properties yet.') }}</p>
+                    @endforelse
+                </div>
+                <x-pagination :items="$properties" />
+            @else
+                <div class="commission-select-empty">
+                    <span><i class="bi bi-house-door" aria-hidden="true"></i></span>
+                    <strong>{{ __('Select an owner') }}</strong>
+                    <p>{{ __('Their properties and commission rates will appear here.') }}</p>
+                </div>
+            @endif
+        </section>
+    </div>
 
     <h2 class="h4 mt-4">{{ __('Commission records') }}</h2>
     @if ($commissions->isEmpty())

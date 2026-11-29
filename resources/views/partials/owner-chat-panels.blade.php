@@ -44,9 +44,10 @@
                                     <span class="role-tag role-tag--user">{{ __(\Illuminate\Support\Str::headline($partnerRole ?? 'tenant')) }}</span>
                                 </b>
                             </div>
-                            <button type="button" class="btn btn-link btn-square text-muted" aria-label="{{ __('Options') }}">
-                                <i class="bi bi-three-dots-vertical fs-5"></i>
-                            </button>
+                            <form method="post" action="{{ route('conversations.hide', $conversation) }}" onsubmit="return confirm('{{ __('Remove this conversation from your inbox?') }}')">
+                                @csrf @method('DELETE')
+                                <button class="btn btn-outline-danger btn-sm" type="submit">{{ __('Remove chat') }}</button>
+                            </form>
                         </div>
 
                         @isset($chatProperty)

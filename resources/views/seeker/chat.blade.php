@@ -53,6 +53,10 @@
             @isset($conversation)
                 <section class="chat-thread" aria-label="Conversation {{ $conversation->id }}">
                     <div class="chat-head">
+                        <form method="post" action="{{ route('conversations.hide', $conversation) }}" onsubmit="return confirm('{{ __('Remove this conversation from your inbox?') }}')">
+                            @csrf @method('DELETE')
+                            <button class="btn btn-outline-danger btn-sm" type="submit">{{ __('Remove chat') }}</button>
+                        </form>
                         <span class="avatar">A</span>
                         <div class="flex-grow-1 lh-sm">
                             <b>

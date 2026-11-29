@@ -25,7 +25,11 @@ class ExampleTest extends TestCase
         ];
 
         foreach ($rolePages as $role => $routes) {
-            $this->actingAs($this->account($role));
+            $user = $this->account($role);
+            if ($role === 'agent') {
+                $user->agentProfile()->create(['first_name' => 'Test', 'last_name' => 'Owner', 'phone' => '+962700000099'])->forceFill(['verification_status' => 'verified'])->save();
+            }
+            $this->actingAs($user);
             foreach ($routes as $route) {
                 $this->get(route($route))->assertOk();
             }
@@ -46,7 +50,7 @@ class ExampleTest extends TestCase
         $listing = [
             'agent_id' => $agent->id, 'description' => 'Test listing', 'category' => 'studio',
             'city' => 'Amman', 'address' => 'Test address', 'ownership_deed_url' => 'test.pdf',
-            'status' => 'available', 'verification_status' => 'verified','area_sqm' => 45,
+            'status' => 'available', 'verification_status' => 'verified', 'area_sqm' => 45,
         ];
         $saved = Property::forceCreate(['title' => 'Saved studio'] + $listing);
         $unsaved = Property::forceCreate(['title' => 'Unsaved studio'] + $listing);

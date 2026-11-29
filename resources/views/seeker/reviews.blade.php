@@ -262,6 +262,9 @@
                 </h1>
 
                 <p class="reviews-subtitle">{{ $property->localized('title') }}</p>
+                @if ($hasSampleReviews)
+                    <p class="text-muted">{{ __('Ratings include sample reviews.') }}</p>
+                @endif
             </div>
 
             <a href="{{ route('seeker.search') }}" class="btn btn-outline-primary">
@@ -365,6 +368,9 @@
                         <span class="review-date">
                             · {{ $review->created_at->translatedFormat('F Y') }}
                         </span>
+                        @if ($review->is_demo)
+                            <span class="badge text-bg-secondary">{{ __('Sample review') }}</span>
+                        @endif
                     </div>
 
                     @if (mb_strlen($review->comment ?? '') > 220)

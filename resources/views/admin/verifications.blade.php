@@ -77,12 +77,47 @@
                 </div>
             </div>
 
+            <section class="panel p-4 mb-4" aria-labelledby="owner-verifications">
+                <h2 class="h5" id="owner-verifications">{{ __('Owner account verification') }}</h2>
+                <p class="text-muted">{{ __('Review the owner’s national ID before allowing them to add properties.') }}</p>
+                @if (session('success'))
+                    <p class="text-success" role="status">{{ __(session('success')) }}</p>
+                @endif
+                @forelse ($pendingOwners as $ownerProfile)
+                    <div class="border-top py-3 d-flex flex-wrap gap-3 align-items-center">
+                        <div class="flex-grow-1">
+                            <strong>{{ $ownerProfile->user->display_name }}</strong>
+                            <div class="text-muted">{{ $ownerProfile->user->email }}</div>
+                        </div>
+                        @if ($ownerProfile->id_document_url)
+                            <a class="btn btn-outline-primary btn-sm" href="{{ route('admin.users.identity', $ownerProfile->user) }}" target="_blank" rel="noopener">{{ __('View national ID') }}</a>
+                            <form method="post" action="{{ route('admin.users.verify', $ownerProfile->user) }}" class="d-flex gap-2">
+                                @csrf @method('PATCH')
+                                <button class="btn btn-primary btn-sm" name="decision" value="approve">{{ __('Verify owner') }}</button>
+                                <button class="btn btn-outline-danger btn-sm" name="decision" value="reject">{{ __('Reject owner') }}</button>
+                            </form>
+                        @else
+                            <span class="text-danger">{{ __('National ID not uploaded') }}</span>
+                        @endif
+                    </div>
+                @empty
+                    <p class="text-muted mb-0">{{ __('No owner accounts are awaiting review.') }}</p>
+                @endforelse
+                <x-pagination :items="$pendingOwners" />
+            </section>
+
             <div class="row g-4 align-items-start">
                 <!-- 2. Request queue -->
                 <div class="col-lg-5 col-xl-4">
                     <section class="panel p-0 overflow-hidden" aria-label="{{ __('Request queue') }}">
-                        @php($tabs = ['pending' => 'Pending', 'verified' => 'Approved', 'rejected' => 'Rejected'])
-                        <div class="p-3 pb-0">
+                            @php
+                                $tabs = [
+                                    'pending' => 'Pending',
+                                    'verified' => 'Approved',
+                                    'rejected' => 'Rejected',
+                                ];
+                            @endphp
+                            <div class="p-3 pb-0">
                             <form method="get" action="{{ route('admin.verifications') }}" class="d-flex gap-2"
                                 role="search">
                                 <input type="hidden" name="status" value="{{ $activeStatus }}">
@@ -216,14 +251,6 @@
                                     action="{{ route('admin.verifications.update', $selectedProperty) }}">
                                     @csrf
                                     @method('PATCH')
-                                    <label for="commission-rate"
-                                        class="form-label">{{ __('Commission rate (%)') }}</label>
-                                    <input class="form-control" type="number" id="commission-rate"
-                                        name="commission_rate" min="0" max="100" step="0.01"
-                                        value="{{ old('commission_rate', config('commissions.category_rates.' . $selectedProperty->category)) }}">
-                                    @error('commission_rate')
-                                        <p class="text-danger small">{{ $message }}</p>
-                                    @enderror
                                     <label for="vnote" class="form-label mt-3">{{ __('Admin notes') }}</label>
                                     <textarea class="form-control" id="vnote" name="note" rows="2" maxlength="2000"
                                         placeholder="{{ __('e.g. The title deed is not legible') }}">{{ old('note') }}</textarea>
@@ -233,14 +260,11 @@
                                         <button type="submit"
                                             class="btn btn-primary d-inline-flex align-items-center gap-2" name="decision"
                                             value="approve">
-                                            <i class="bi bi-patch-check"></i>{{ __('Approve identity and ownership') }}
+                                            <i class="bi bi-patch-check"></i>{{ __('Approve ownership') }}
+                                        </button>
                                     </div>
                                 </form>
                             @else
-                                @if ($selectedProperty->approved_commission_rate !== null)
-                                    <p class="mt-3">{{ __('Approved commission:') }}
-                                        {{ $selectedProperty->approved_commission_rate }}%</p>
-                                @endif
                                 @if ($selectedProperty->admin_notes)
                                     <h2 class="h6 mt-4 mb-2">{{ __('Admin notes') }}</h2>
                                     <p>{{ $selectedProperty->admin_notes }}</p>

@@ -44,6 +44,39 @@
   padding: 0.5rem 1rem;
 }
 
+/* Commission owner and property selection */
+.commission-layout { display: grid; grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.5fr); gap: 1.25rem; align-items: start; }
+.commission-panel { background: #fff; border: 1px solid #e2e8df; border-radius: 20px; padding: 1.4rem; box-shadow: 0 8px 26px rgba(32, 61, 47, .05); min-width: 0; }
+.commission-panel-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.commission-panel-heading h2 { font-size: 1.2rem; font-weight: 700; color: #203d32; margin: .2rem 0 .3rem; }
+.commission-panel-heading p { color: #64736a; font-size: .9rem; margin: 0; }
+.commission-eyebrow { color: #668273; text-transform: uppercase; letter-spacing: .08em; font-size: .7rem; font-weight: 700; }
+.commission-count { color: #275243; background: #e8f0e9; border-radius: 999px; min-width: 2rem; text-align: center; padding: .3rem .55rem; font-weight: 700; font-size: .8rem; }
+.commission-search { display: flex; gap: .5rem; margin-top: 1.2rem; }
+.commission-search-field { display: flex; align-items: center; gap: .6rem; min-width: 0; flex: 1; border: 1px solid #d7e0d8; border-radius: 10px; padding: 0 .8rem; color: #77877c; }
+.commission-search-field:focus-within { border-color: #527d68; outline: 2px solid #d7e9db; }
+.commission-search-field input { border: 0; outline: 0; min-width: 0; width: 100%; background: transparent; padding: .65rem 0; }
+.commission-clear { display: inline-block; margin-top: .7rem; font-size: .85rem; }
+.commission-owner-list, .commission-property-list { display: grid; gap: .65rem; margin-top: 1.2rem; }
+.commission-owner { display: flex; align-items: center; gap: .8rem; border: 1px solid #e6ebe5; border-radius: 12px; padding: .8rem; color: #29473b; text-decoration: none; }
+.commission-owner:hover, .commission-owner:focus-visible, .commission-owner.is-selected { background: #edf4ed; border-color: #aac4b1; color: #203d32; }
+.commission-owner-avatar, .commission-property-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 12px; background: #e4eee5; color: #285744; font-weight: 700; }
+.commission-owner-meta { flex: 1; min-width: 0; display: grid; gap: .12rem; }
+.commission-owner-meta small, .commission-owner-meta span, .commission-property-info small { color: #758078; font-size: .8rem; overflow-wrap: anywhere; }
+.commission-note { display: flex; gap: .5rem; margin: 1.2rem 0 0; padding: .8rem 1rem; border-radius: 10px; background: #f2f6ef; color: #566d5e; font-size: .85rem; }
+.commission-property { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; padding: 1rem; border: 1px solid #e6ebe5; border-radius: 12px; }
+.commission-property-info { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.commission-property-info div { display: grid; gap: .2rem; }
+.commission-rate label { display: block; color: #66766b; font-size: .8rem; margin-bottom: .35rem; }
+.commission-rate-controls { display: flex; gap: .5rem; }
+.commission-rate-controls input { width: 110px; }
+.commission-empty { margin: 0; padding: 1rem; color: #738078; }
+.commission-select-empty { display: grid; justify-items: center; gap: .5rem; text-align: center; padding: 4rem 1rem; color: #526b5c; }
+.commission-select-empty span { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 18px; background: #edf4ed; font-size: 1.5rem; }
+.commission-select-empty p { margin: 0; color: #7b887e; font-size: .9rem; }
+@media (max-width: 900px) { .commission-layout { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .commission-search { flex-wrap: wrap; } .commission-search-field { flex-basis: 100%; } .commission-rate { width: 100%; } .commission-rate-controls input { flex: 1; width: auto; } }
+
 /* ---------- dashboard.html ---------- */
 .rev-chart {
   height: 220px;

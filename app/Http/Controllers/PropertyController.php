@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AgentProfile;
 use App\Models\Property;
 use App\Models\Service;
 use Illuminate\Http\RedirectResponse;
@@ -47,7 +48,9 @@ class PropertyController extends Controller
      */
     public function create()
     {
-        $this->ensureCanSubmitProperty(request());
+        if (request()->user()->agentProfile()->value('verification_status') !== 'verified') {
+            return redirect()->route('owner.account')->withErrors(['identity' => __('Your account must be verified by an admin before you can add properties.')]);
+        }
         $services = Service::all();
 
         return view('owner.property-form', ['services' => $services]);
@@ -59,7 +62,9 @@ class PropertyController extends Controller
     public function store(Request $request)
     {
         $translationRules = $this->translationRules();
-        $this->ensureCanSubmitProperty($request);
+        if ($request->user()->agentProfile()->value('verification_status') !== 'verified') {
+            return redirect()->route('owner.account')->withErrors(['identity' => __('Your account must be verified by an admin before you can add properties.')]);
+        }
         $this->mergeBilingualFields($request);
         $validated = $request->validate([
             'title' => 'required|string|max:255',
@@ -104,7 +109,6 @@ class PropertyController extends Controller
 
         try {
 
-
             // 4. Upload the default property photo.
             $defaultPath = $defaultPhoto->store('properties', 'public');
 
@@ -133,6 +137,7 @@ class PropertyController extends Controller
                 $document,
                 &$ownershipPath
             ) {
+                abort_unless(AgentProfile::where('user_id', $agentId)->lockForUpdate()->value('verification_status') === 'verified', 403);
 
                 // Create property.
                 $property = Property::create([
@@ -309,8 +314,8 @@ class PropertyController extends Controller
         $newPhotos = $request->file('photos', []);
 
         if (
-            !$defaultPhoto &&
-            (!$currentCover || !$remainingImages->contains('id', $currentCover->id))
+            ! $defaultPhoto &&
+            (! $currentCover || ! $remainingImages->contains('id', $currentCover->id))
         ) {
             throw ValidationException::withMessages([
                 'default_photo' => __('Please upload a default property photo.'),
@@ -385,7 +390,6 @@ class PropertyController extends Controller
                     $image->delete();
                 }
 
-
                 // Add newly uploaded images.
                 $newCover = null;
 
@@ -409,7 +413,7 @@ class PropertyController extends Controller
                 $primary = $newCover
                     ?? $images->firstWhere('id', $currentCover?->id);
 
-                if (!$primary) {
+                if (! $primary) {
                     throw ValidationException::withMessages([
                         'default_photo' => __('Please upload a default property photo.'),
                     ]);
@@ -471,7 +475,7 @@ class PropertyController extends Controller
             }
 
             foreach (['en', 'ar'] as $language) {
-                $value = $request->input($field . '_' . $language);
+                $value = $request->input($field.'_'.$language);
 
                 if (is_string($value) && trim($value) !== '') {
                     $request->merge([
@@ -491,19 +495,10 @@ class PropertyController extends Controller
 
         foreach (Property::TRANSLATABLE_FIELDS as $field) {
             $rule = $field === 'description' ? 'nullable|string' : 'nullable|string|max:255';
-            $rules[$field . '_ar'] = $rule;
-            $rules[$field . '_en'] = $rule;
+            $rules[$field.'_ar'] = $rule;
+            $rules[$field.'_en'] = $rule;
         }
 
         return $rules;
-    }
-
-    private function ensureCanSubmitProperty(Request $request): void
-    {
-        $properties = $request->user()->properties();
-        abort_if((clone $properties)->exists() && ! $properties->where('verification_status', 'verified')->exists(),
-            403,
-            'An admin must approve your first property before you add another.'
-        );
     }
 }

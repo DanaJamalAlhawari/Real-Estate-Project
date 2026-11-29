@@ -26,7 +26,7 @@ class DiscoverController extends Controller
             $q->orderByDesc('is_primary');
         }, 'rooms', 'services'])
             ->withAvg('reviews', 'rating')
-            ->withCount('reviews');
+            ->withCount(['reviews', 'reviews as sample_reviews_count' => fn ($query) => $query->where('is_demo', true)]);
 
         // Apply filters Button
         if ($request->filled('category')) {

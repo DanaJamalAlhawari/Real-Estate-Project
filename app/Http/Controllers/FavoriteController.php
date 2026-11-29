@@ -18,7 +18,7 @@ class FavoriteController extends Controller
             ->discoverable()
             ->with('images')
             ->withAvg('reviews', 'rating')
-            ->withCount('reviews')
+            ->withCount(['reviews', 'reviews as sample_reviews_count' => fn ($query) => $query->where('is_demo', true)])
             ->matchingSearch($filters['q'] ?? '')
             ->orderByPivot('created_at', 'desc')->orderByDesc('properties.id')
             ->paginate(config('app.properties_per_page'))->withQueryString();

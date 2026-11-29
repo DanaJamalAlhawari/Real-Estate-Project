@@ -132,7 +132,7 @@ class MockPaymentController extends Controller
         }
 
         $rate = $booking->approved_commission_rate
-            ?? config('commissions.category_rates.'.$booking->property->category);
+            ?? $booking->property->approved_commission_rate;
 
         if ($rate === null) {
             throw ValidationException::withMessages(['payment' => __('No commission rate is available for this property.')]);
