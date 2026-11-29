@@ -186,21 +186,6 @@
           </a>
         </div>
 
-        <!-- 2. Availability confirmation alert -->
-        <div class="alert-soft flex-wrap mb-4" id="staleAlert">
-          <i class="bi bi-arrow-repeat"></i>
-          <span class="flex-grow-1"
-            >{{ __('Availability reminders are unavailable.') }}</span
-          >
-          <button
-            type="button"
-            class="btn btn-alert"
-            disabled
-          >
-            {{ __('Still available') }}
-          </button>
-        </div>
-
         <!-- 3. Key numbers -->
         <div class="row g-3 mb-4" id="ownerKpis">
           <div class="col-sm-6 col-xl-3">

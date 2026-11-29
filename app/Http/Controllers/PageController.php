@@ -27,7 +27,7 @@ final class PageController extends Controller
             $category = $request->query('category');
             $excludedPropertyId = config('app.home_excluded_property_id');
             $properties = Property::discoverable()->with('images')->withAvg('reviews', 'rating')
-                ->withCount('reviews')
+                ->withCount(['reviews', 'reviews as sample_reviews_count' => fn ($query) => $query->where('is_demo', true)])
                 ->when($excludedPropertyId > 0, fn ($query) => $query->whereKeyNot($excludedPropertyId))
                 ->when(is_string($category) && isset(Property::CATEGORIES[$category]),
                     fn ($query) => $query->where('category', $category))

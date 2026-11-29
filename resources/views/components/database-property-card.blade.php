@@ -43,6 +43,9 @@
                         <i class="bi bi-star-fill"></i>
                         {{ number_format($property->reviews_avg_rating, 1) }}
                         ({{ $property->reviews_count }})
+                        @if ($property->sample_reviews_count > 0)
+                            <small>{{ __('Includes sample reviews') }}</small>
+                        @endif
                     @else
                         {{ __('No reviews') }}
                     @endif

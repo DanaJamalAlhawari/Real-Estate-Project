@@ -139,8 +139,10 @@ class BookingRequestController extends Controller
                 )->exists()) {
                     return __('These dates overlap an existing booking.');
                 }
-                $booking->approved_commission_rate = $property->approved_commission_rate
-                    ?? config('commissions.category_rates.'.$property->category);
+                if ($property->approved_commission_rate === null) {
+                    return __('An admin must set a commission rate for this property before accepting bookings.');
+                }
+                $booking->approved_commission_rate = $property->approved_commission_rate;
             }
 
             $booking->status = $status;

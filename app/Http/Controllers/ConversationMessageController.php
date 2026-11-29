@@ -47,6 +47,8 @@ class ConversationMessageController extends Controller
             $conversation->last_message_at = $message->created_at;
             $conversation->save();
 
+            DB::table('hidden_conversations')->where('conversation_id', $conversation->id)->delete();
+
             return $message;
         });
 
@@ -175,6 +177,21 @@ class ConversationMessageController extends Controller
         ]);
     }
 
+    public function hide(Request $request, Conversation $conversation)
+    {
+        $user = $request->user();
+        abort_unless($user instanceof RealEstateUser && $conversation->hasParticipant($user), 403);
+
+        DB::table('hidden_conversations')->updateOrInsert([
+            'conversation_id' => $conversation->id,
+            'user_id' => $user->id,
+        ]);
+
+        return redirect()->route(match ($user->role) {
+            'tenant' => 'seeker.chat', 'agent' => 'owner.chat', 'admin' => 'admin.chat',
+        });
+    }
+
     public function startSupport(Request $request)
     {
         $admin = $request->user();
@@ -203,6 +220,8 @@ class ConversationMessageController extends Controller
             $user instanceof RealEstateUser && $conversation->hasParticipant($user),
             403
         );
+
+        DB::table('hidden_conversations')->where('conversation_id', $conversation->id)->where('user_id', $user->id)->delete();
 
         $isTenant = (int) $user->getKey() === (int) $conversation->tenant_id;
         $view = match ($user->role) {

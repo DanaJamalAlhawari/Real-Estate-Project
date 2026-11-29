@@ -169,6 +169,8 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/admin/users.html', [AdminUserController::class, 'index']);
     Route::get('/admin/users/{user}', [AdminUserController::class, 'show'])
         ->whereNumber('user')->name('admin.users.show');
+    Route::get('/admin/users/{user}/identity', [AdminUserController::class, 'identity'])->whereNumber('user')->name('admin.users.identity');
+    Route::patch('/admin/users/{user}/verification', [AdminUserController::class, 'verify'])->whereNumber('user')->name('admin.users.verify');
 
     Route::resource('admin/verifications', VerificationController::class)
         ->only(['index', 'update'])
@@ -183,12 +185,7 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
 
     Route::get('/admin/commissions', [AdminCommissionController::class, 'index'])
         ->name('admin.commissions');
-    Route::post('/admin/commissions/rates', [AdminCommissionController::class, 'storeRate'])
-        ->name('admin.commissions.rates.store');
-    Route::put('/admin/commissions/rates/{rate}', [AdminCommissionController::class, 'updateRate'])
-        ->whereNumber('rate')->name('admin.commissions.rates.update');
-    Route::delete('/admin/commissions/rates/{rate}', [AdminCommissionController::class, 'destroyRate'])
-        ->whereNumber('rate')->name('admin.commissions.rates.destroy');
+    Route::put('/admin/commissions/properties/{property}', [AdminCommissionController::class, 'updateProperty'])->whereNumber('property')->name('admin.commissions.properties.update');
 });
 
 // Existing non-auth pages remain as they were.
@@ -239,6 +236,8 @@ Route::post('/conversations/{conversation}/messages', [ConversationMessageContro
 Route::get('/conversations/{conversation}', [ConversationMessageController::class, 'show'])
     ->middleware('auth')
     ->name('conversations.show');
+Route::delete('/conversations/{conversation}', [ConversationMessageController::class, 'hide'])
+    ->middleware('auth')->name('conversations.hide');
 Route::post('/conversations/{conversation}/read', [ConversationMessageController::class, 'markRead'])
     ->middleware('auth')
     ->name('conversations.read');

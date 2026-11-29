@@ -4,11 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Property;
 use App\Models\RealEstateUser;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
-use Illuminate\Filesystem\FilesystemAdapter;
 
 class PropertyPhotoTest extends TestCase
 {
@@ -26,11 +26,14 @@ class PropertyPhotoTest extends TestCase
 
     private function agent(): RealEstateUser
     {
-        return RealEstateUser::forceCreate([
+        $agent = RealEstateUser::forceCreate([
             'email' => fake()->unique()->safeEmail(),
             'role' => 'agent',
             'password' => 'test-password',
         ]);
+        $agent->agentProfile()->create(['first_name' => 'Test', 'last_name' => 'Owner', 'phone' => fake()->unique()->numerify('+9627########')])->forceFill(['verification_status' => 'verified'])->save();
+
+        return $agent;
     }
 
     private function payload(): array
@@ -62,7 +65,7 @@ class PropertyPhotoTest extends TestCase
     private function photos(int $count): array
     {
         return array_map(
-            fn($index) => $this->photo("photo-{$index}.jpg"),
+            fn ($index) => $this->photo("photo-{$index}.jpg"),
             range(1, $count)
         );
     }
@@ -89,7 +92,7 @@ class PropertyPhotoTest extends TestCase
         string $name,
         bool $primary = false
     ) {
-        $path = 'properties/' . $property->id . '/' . $name;
+        $path = 'properties/'.$property->id.'/'.$name;
 
         $this->disk('public')->put($path, 'Test image');
 
@@ -440,6 +443,7 @@ class PropertyPhotoTest extends TestCase
 
         $this->assertSame(10, $property->images()->count());
     }
+
     public function test_property_requires_area_sqm(): void
     {
         $payload = $this->payload();
@@ -454,6 +458,7 @@ class PropertyPhotoTest extends TestCase
 
         $this->assertDatabaseCount('properties', 0);
     }
+
     public function test_property_rejects_invalid_area_sqm(): void
     {
         $agent = $this->agent();
@@ -481,6 +486,7 @@ class PropertyPhotoTest extends TestCase
 
         $this->assertDatabaseCount('properties', 0);
     }
+
     public function test_property_can_save_decimal_area_sqm(): void
     {
         $agent = $this->agent();
@@ -503,6 +509,7 @@ class PropertyPhotoTest extends TestCase
 
         $this->assertSame('125.75', $property->area_sqm);
     }
+
     public function test_agent_can_update_property_area_sqm(): void
     {
         $agent = $this->agent();
@@ -525,6 +532,7 @@ class PropertyPhotoTest extends TestCase
             $property->fresh()->area_sqm
         );
     }
+
     public function test_property_can_be_created_with_bilingual_fields(): void
     {
         $agent = $this->agent();
@@ -558,9 +566,6 @@ class PropertyPhotoTest extends TestCase
 
         $property = $agent->properties()->firstOrFail();
 
-
-
-
         $this->assertDatabaseHas('properties', [
             'id' => $property->id,
 
@@ -580,6 +585,7 @@ class PropertyPhotoTest extends TestCase
             'title_en' => 'Modern furnished apartment',
         ]);
     }
+
     public function test_property_can_be_created_with_arabic_fields_only(): void
     {
         $agent = $this->agent();
@@ -702,6 +708,7 @@ class PropertyPhotoTest extends TestCase
             'title_en' => 'Updated luxury apartment',
         ]);
     }
+
     public function test_property_can_be_created_with_english_title_only(): void
     {
         $agent = $this->agent();
@@ -724,8 +731,6 @@ class PropertyPhotoTest extends TestCase
             'title_ar' => null,
         ]);
     }
-
-
 
     private function disk(string $name): FilesystemAdapter
     {

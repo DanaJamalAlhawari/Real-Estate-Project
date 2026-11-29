@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Property;
 use App\Models\Review;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -23,6 +24,7 @@ class ReviewController extends Controller
             'property' => $property,
             'reviews' => $reviews,
             'averageRating' => $averageRating,
+            'hasSampleReviews' => $property->reviews()->where('is_demo', true)->exists(),
             'myReview' => $myReview,
         ]);
     }
@@ -50,7 +52,11 @@ class ReviewController extends Controller
         $review->rating = $request->input('rating');
         $review->comment = $request->input('comment');
 
-        $review->save();
+        try {
+            $review->save();
+        } catch (UniqueConstraintViolationException $exception) {
+            return back()->with('reviewError', __('You have already reviewed this property.'));
+        }
 
         return back();
     }
